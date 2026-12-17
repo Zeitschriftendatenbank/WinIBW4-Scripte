@@ -5,11 +5,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WinIBW4-PlugIns – Zeitschriftendatenbank</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&display=swap"
-    rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://zeitschriftendatenbank.github.io/WinIBW4-Scripte/style.css" />
+  <script src="./W4DialogFunctions.js"></script>
   <style>
     /* ── App-Store Grid ── */
     .grid {
@@ -122,11 +119,79 @@
     .card-actions .btn-outline {
       margin: 0;
     }
+
+    .card-actions .plugin-status {
+      align-self: center;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .plugin-status.ready {
+      color: #176b36;
+    }
+
+    .plugin-status.not-ready {
+      color: #a12b25;
+    }
   </style>
+
+  <script>
+    function setPluginStatus(label, status) {
+      label.className = "plugin-status";
+      if (status === "1") {
+        label.textContent = "✅ Bereits installiert";
+        label.classList.add("ready");
+      } else if (status === "0") {
+        label.textContent = "❌ Nicht aktiv";
+        label.classList.add("not-ready");
+      } else {
+        label.textContent = "Status unbekannt";
+      }
+    }
+
+    async function loadPluginStatuses() {
+      const result = document.getElementById("plugin-test-result");
+      const cards = document.querySelectorAll(".card[data-plugin-id]");
+      cards.forEach(card => {
+        const label = document.createElement("span");
+        setPluginStatus(label, null);
+        card.querySelector(".card-actions").appendChild(label);
+      });
+
+      if (!window.chrome?.webview) {
+        result.textContent = "Keine WinIBW-WebView2-Verbindung verfügbar.";
+        return;
+      }
+      result.textContent = "Plug-in-Abfrage läuft …";
+      try {
+        const response = await runScript("__zdbGetPluginStatuses()");
+        if (typeof response !== "string" || !response.startsWith("P|")) {
+          throw new Error(typeof response === "string" && response.startsWith("E|")
+            ? response.slice(2) : "Ungültige Antwort von WinIBW.");
+        }
+        const statuses = new Map();
+        for (const [id, status] of new URLSearchParams(response.slice(2))) {
+          if (!id || !["1", "0", "u"].includes(status)) {
+            throw new Error("Ungültiger Plug-in-Status von WinIBW.");
+          }
+          statuses.set(id, statuses.has(id) ? "u" : status);
+        }
+        cards.forEach(card => {
+          setPluginStatus(card.querySelector(".plugin-status"), statuses.get(card.dataset.pluginId));
+        });
+        result.textContent = "Der Status zeigt die Bereitschaft registrierter Plug-ins, nicht deren Installation.";
+      } catch (error) {
+        result.textContent = "Plug-in-Abfrage fehlgeschlagen: " + (error.message || String(error));
+      }
+    }
+
+    window.addEventListener("load", () => setTimeout(loadPluginStatuses, 400));
+  </script>
 </head>
 
 <body>
-
+<form id="pluginDialogForm" onsubmit="return false;">
   <!-- Top utility bar -->
   <div class="topbar">
     <a href="https://zdb-katalog.de" target="_blank">ZDB-Katalog</a>
@@ -146,7 +211,7 @@
   <!-- Navigation -->
   <nav class="breadcrumb" aria-label="Navigation">
     <div class="breadcrumb-inner">
-      <a href="index.html" class="active">Startseite</a>
+      <a href="https://zeitschriftendatenbank.github.io/WinIBW4-Scripte/index.html" class="active" target="_blank">Startseite</a>
     </div>
   </nav>
 
@@ -156,6 +221,7 @@
     <div class="intro">
       Alle PlugIns für die WinIBW4 auf einen Blick. Klicken Sie auf „Download" um ein PlugIn herunterzuladen,
       oder besuchen Sie die jeweilige README-Datei für weitere Informationen.
+      <p id="plugin-test-result" role="status" aria-live="polite"></p>
     </div>
 
     <h2>Verfügbare PlugIns</h2>
@@ -163,9 +229,9 @@
     <div class="grid">
 
       <!-- WinIBW4-ZDB -->
-      <div class="card">
+      <div class="card" data-plugin-id="zdb">
         <div class="card-screenshot">
-          <img src="assets/screenshots/WinIBW4-ZDB.png"
+          <img src="https://zeitschriftendatenbank.github.io/WinIBW4-Scripte/assets/screenshots/WinIBW4-ZDB.png"
             alt="WinIBW4-ZDB interface showing the main script package for the Zeitschriftendatenbank with various tools and options for managing journal data">
         </div>
         <div class="card-body">
@@ -183,9 +249,9 @@
       </div>
 
       <!-- excelTool -->
-      <div class="card">
+      <div class="card" data-plugin-id="excelTool">
         <div class="card-screenshot">
-          <img src="assets/screenshots/WinIBW4-Exceltool.png"
+          <img src="https://zeitschriftendatenbank.github.io/WinIBW4-Scripte/assets/screenshots/WinIBW4-Exceltool.png"
             alt="WinIBW4 excelTool interface showing data export and processing options for Excel-compatible formats">
         </div>
         <div class="card-body">
@@ -203,9 +269,9 @@
       </div>
 
       <!-- WinIBW-Set -->
-      <div class="card">
+      <div class="card" data-plugin-id="set">
         <div class="card-screenshot">
-          <img src="assets/screenshots/WinIBW-set.png"
+          <img src="https://zeitschriftendatenbank.github.io/WinIBW4-Scripte/assets/screenshots/WinIBW-set.png"
             alt="WinIBW-Set interface showing tools for managing sets in WinIBW4">
         </div>
         <div class="card-body">
@@ -223,9 +289,9 @@
       </div>
 
       <!-- WinIBW-switchUser -->
-      <div class="card">
+      <div class="card" data-plugin-id="switchUser">
         <div class="card-screenshot">
-          <img src="assets/screenshots/WinIBW-switchUser.png"
+          <img src="https://zeitschriftendatenbank.github.io/WinIBW4-Scripte/assets/screenshots/WinIBW-switchUser.png"
             alt="WinIBW-switchUser interface showing tools for managing user switching in WinIBW4">
         </div>
         <div class="card-body">
@@ -238,15 +304,16 @@
           <a class="btn"
             href="https://github.com/Zeitschriftendatenbank/WinIBW-switchUser/archive/refs/heads/main.zip">⬇
             Download</a>
-          <a class="btn btn-outline" href="https://github.com/Zeitschriftendatenbank/WinIBW-switchUser/blob/main/README.md"
+          <a class="btn btn-outline"
+            href="https://github.com/Zeitschriftendatenbank/WinIBW-switchUser/blob/main/README.md"
             target="_blank">README</a>
         </div>
       </div>
 
       <!-- WinIBW-LOGGER -->
-      <div class="card">
+      <div class="card" data-plugin-id="logger">
         <div class="card-screenshot">
-          <img src="assets/screenshots/WinIBW-LOGGER.png"
+          <img src="https://zeitschriftendatenbank.github.io/WinIBW4-Scripte/assets/screenshots/WinIBW-LOGGER.png"
             alt="WinIBW-LOGGER interface showing logging functionality for WinIBW4 actions and events">
         </div>
         <div class="card-body">
@@ -264,7 +331,7 @@
       </div>
 
       <!-- WinIBW-notify -->
-      <div class="card">
+      <div class="card" data-plugin-id="notify">
         <div class="card-screenshot">
           <div class="placeholder-icon" aria-hidden="true">🔔</div>
         </div>
@@ -283,9 +350,9 @@
       </div>
 
       <!-- WinIBW-testrunner -->
-      <div class="card">
+      <div class="card" data-plugin-id="testrunner">
         <div class="card-screenshot">
-          <img src="assets/screenshots/WinIBW-testrunner.png"
+          <img src="https://zeitschriftendatenbank.github.io/WinIBW4-Scripte/assets/screenshots/WinIBW-testrunner.png"
             alt="WinIBW-testrunner interface showing automated test framework with test cases, execution controls, and result output displayed in the WinIBW4 environment">
         </div>
         <div class="card-body">
@@ -298,13 +365,14 @@
           <a class="btn"
             href="https://github.com/Zeitschriftendatenbank/WinIBW-testrunner/archive/refs/heads/main.zip">⬇
             Download</a>
-          <a class="btn btn-outline" href="https://github.com/Zeitschriftendatenbank/WinIBW-testrunner/blob/main/README.md"
+          <a class="btn btn-outline"
+            href="https://github.com/Zeitschriftendatenbank/WinIBW-testrunner/blob/main/README.md"
             target="_blank">README</a>
         </div>
       </div>
 
       <!-- winibw-misc -->
-      <div class="card">
+      <div class="card" data-plugin-id="misc">
         <div class="card-screenshot">
           <div class="placeholder-icon" aria-hidden="true">🔧</div>
         </div>
@@ -327,9 +395,9 @@
       </div>
 
       <!-- WinIBW-CSV-API -->
-      <div class="card">
+      <div class="card" data-plugin-id="csv">
         <div class="card-screenshot">
-          <img src="assets/screenshots/WinIBW-csv.png"
+          <img src="https://zeitschriftendatenbank.github.io/WinIBW4-Scripte/assets/screenshots/WinIBW-csv.png"
             alt="WinIBW-CSV-API dient der Batchverarbeitung von CSV-Dateien in der WinIBW.">
         </div>
         <div class="card-body">
@@ -340,13 +408,14 @@
         <div class="card-actions">
           <a class="btn" href="https://github.com/Zeitschriftendatenbank/WinIBW-CSV-API/archive/refs/heads/master.zip">⬇
             Download</a>
-          <a class="btn btn-outline" href="https://github.com/Zeitschriftendatenbank/WinIBW-CSV-API/blob/master/README.md"
+          <a class="btn btn-outline"
+            href="https://github.com/Zeitschriftendatenbank/WinIBW-CSV-API/blob/master/README.md"
             target="_blank">README</a>
         </div>
       </div>
 
       <!-- WinIBW-File -->
-      <div class="card">
+      <div class="card" data-plugin-id="file">
         <div class="card-screenshot">
           <div class="placeholder-icon" aria-hidden="true">📁</div>
         </div>
@@ -358,31 +427,33 @@
         <div class="card-actions">
           <a class="btn" href="https://github.com/Zeitschriftendatenbank/WinIBW-File/archive/refs/heads/main.zip">⬇
             Download</a>
-          <a class="btn btn-outline"
-            href="https://github.com/Zeitschriftendatenbank/WinIBW-File/blob/main/README.md" target="_blank">README</a>
+          <a class="btn btn-outline" href="https://github.com/Zeitschriftendatenbank/WinIBW-File/blob/main/README.md"
+            target="_blank">README</a>
         </div>
       </div>
 
       <!-- script o -->
-      <div class="card">
+      <div class="card" data-plugin-id="o">
         <div class="card-screenshot">
-          <img src="assets/screenshots/WinIBW-O.png"
+          <img src="https://zeitschriftendatenbank.github.io/WinIBW4-Scripte/assets/screenshots/WinIBW-O.png"
             alt="WinIBW-O Konvertiert PICA-Datensätze in ein strukturriertes object in der Form von JavaScript-Objekten.">
         </div>
         <div class="card-body">
           <h3 class="card-title">o</h3>
           <div class="card-badges"><span class="card-badge">JavaScript</span></div>
-          <p class="card-desc">WinIBW-O Konvertiert PICA-Datensätze in ein strukturiertes Objekt in der Form von JavaScript-Objekten.</p>
+          <p class="card-desc">WinIBW-O Konvertiert PICA-Datensätze in ein strukturiertes Objekt in der Form von
+            JavaScript-Objekten.</p>
         </div>
         <div class="card-actions">
           <a class="btn" href="https://github.com/Zeitschriftendatenbank/o/archive/refs/heads/main.zip">⬇
             Download</a>
-          <a class="btn btn-outline" href="https://github.com/Zeitschriftendatenbank/o/blob/main/README.md" target="_blank">README</a>
+          <a class="btn btn-outline" href="https://github.com/Zeitschriftendatenbank/o/blob/main/README.md"
+            target="_blank">README</a>
         </div>
       </div>
 
       <!-- WinIBW-dependencies -->
-      <div class="card">
+      <div class="card" data-plugin-id="dependencies">
         <div class="card-screenshot">
           <div class="placeholder-icon" aria-hidden="true">🔗</div>
         </div>
@@ -410,16 +481,15 @@
       <p>&copy; <span id="year"></span> Zeitschriftendatenbank (ZDB)</p>
       <nav class="footer-links" aria-label="Footer links">
         <a href="https://zdb-katalog.de" target="_blank">ZDB-Katalog</a>
-        <a href="https://github.com/Zeitschriftendatenbank/WinIBW4-Scripte/blob/main/README.md" target="_blank">README</a>
+        <a href="https://github.com/Zeitschriftendatenbank/WinIBW4-Scripte/blob/main/README.md"
+          target="_blank">README</a>
         <a href="https://github.com/Zeitschriftendatenbank/WinIBW4-Scripte/issues" target="_blank">Issues</a>
       </nav>
     </div>
   </footer>
-
-  <script>
-    document.getElementById("year").textContent = new Date().getFullYear();
-  </script>
-
+</form>
+<script>
+  document.getElementById("year").textContent = new Date().getFullYear();
+</script>
 </body>
-
 </html>
